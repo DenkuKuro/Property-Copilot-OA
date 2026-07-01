@@ -54,30 +54,30 @@ export async function listAllProperties(): Promise<Property[]> {
 }
 
 /**
- * TODO (candidate): implement a geospatial viewport query.
- *
- * Outline:
- *   1. `boundingBoxPrefixes(box)` (geo.ts) -> the geohash prefixes covering the box.
- *   2. For each prefix, Query the `geo-index` GSI (partition key = geohashPrefix).
- *   3. Discard items whose lat/lng falls outside the exact box (`isInBoundingBox`).
- *
- * This avoids scanning the whole table and is what the map viewport should call.
+ * Geospatial viewport query. Instead of scanning the table, it turns the map's
+ * bounding box into the set of `geohashPrefix` partitions that cover it
+ * (`boundingBoxPrefixes`), Queries the `geo-index` GSI once per prefix, then
+ * refines the union down to items that fall inside the exact box
+ * (`isInBoundingBox`). This is what the map viewport calls.
  */
 /**
  * Upper bound on how many geohash-prefix partitions we will Query for a single
- * viewport. 64 precision-5 cells covers roughly a 40km x 40km box — larger than
- * any street- or metro-level view. Beyond this the viewport is effectively
- * "zoomed out": querying hundreds/thousands of partitions floods DynamoDB
- * (DynamoDB Local drops the socket -> ECONNRESET), and a full Scan is both
- * cheaper and always correct for this data set.
+ * viewport. Sized to keep every realistic Metro Vancouver viewport on the GSI:
+ * the whole-metro "show all 50 listings" view spans ~150 precision-5 cells, so
+ * 256 covers it (plus margin) while still Querying the index, never scanning.
+ *
+ * The cap is really a guard against a *pathological* viewport — a
+ * regional/world-scale box maps to tens of millions of cells, which would make
+ * `boundingBoxPrefixes` throw `RangeError: Set maximum size exceeded`. There are
+ * no listings outside the metro anyway, so for such a box we fall back to a
+ * single Scan + exact-box filter (cheap and always correct for this data set).
  */
-const MAX_GEO_PREFIXES = 64;
+const MAX_GEO_PREFIXES = 256;
 
 export async function queryByBoundingBox(box: BoundingBox): Promise<Property[]> {
-  // Reject an oversized viewport BEFORE enumerating prefixes: for a world-scale
-  // box `boundingBoxPrefixes` would try to build tens of millions of cells and
-  // throw `RangeError: Set maximum size exceeded`. The Scan path is cheaper than
-  // querying hundreds of partitions anyway, and always correct for this data set.
+  // Guard against a pathological (regional/world-scale) viewport BEFORE
+  // enumerating prefixes: `boundingBoxPrefixes` would otherwise try to build
+  // tens of millions of cells and throw `RangeError: Set maximum size exceeded`.
   if (boundingBoxPrefixCount(box) > MAX_GEO_PREFIXES) {
     const all = await listAllProperties();
     return all.filter((item) => isInBoundingBox(item.lat, item.lng, box));
@@ -86,9 +86,9 @@ export async function queryByBoundingBox(box: BoundingBox): Promise<Property[]> 
   const prefixes = boundingBoxPrefixes(box);
   const items: Property[] = [];
 
-  // Query prefixes sequentially rather than firing them all in parallel: DynamoDB
-  // Local resets connections under a burst of simultaneous requests, and a wide
-  // viewport can cover dozens of prefixes.
+  // Query the geo-index partitions sequentially. Metro viewports touch at most a
+  // few hundred small, fast Queries; keeping them sequential is simpler and easy
+  // to reason about, and the volume is far too low to matter here.
   for (const prefix of prefixes) {
     let lastKey: Record<string, unknown> | undefined;
     do {
