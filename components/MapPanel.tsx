@@ -1,5 +1,5 @@
 import type { Property } from "@/lib/types";
-import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Popup, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
@@ -14,7 +14,16 @@ type MapPanelProps = {
   properties: Property[];
   activeId?: string | null;
   onSelect?: (id: string) => void;
+  onViewportChange?: (bounds: L.LatLngBounds, zoom: number) => void;
 };
+
+function ViewportWatcher({ onViewportChange }: { onViewportChange?: MapPanelProps["onViewportChange"] }) {
+  const map = useMapEvents({
+    moveend: () => onViewportChange?.(map.getBounds(), map.getZoom()),
+    zoomend: () => onViewportChange?.(map.getBounds(), map.getZoom()),
+  });
+  return null;
+}
 
 /**
  * PLACEHOLDER — this is where the map goes, and it is the core of the OA.
@@ -29,11 +38,12 @@ type MapPanelProps = {
  *
  * The props you need are already threaded through from the browse page.
  */
-export function MapPanel({ properties, activeId }: MapPanelProps) {
+export function MapPanel({ properties, activeId, onViewportChange }: MapPanelProps) {
   return (
     <div className="flex h-full min-h-[300px] w-full flex-col gap-2 rounded-lg border border-dashed border-gray-300 bg-gray-50 p-6 text-center">
       <div className="min-h-[300px] flex-1 overflow-hidden rounded-lg">
         <MapContainer center={[49.2827, -123.1207]} zoom={13} style={{ height: '100%', width: '100%' }}>
+          <ViewportWatcher onViewportChange={onViewportChange} />
           <TileLayer
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             attribution="&copy; OpenStreetMap contributors"
@@ -43,9 +53,6 @@ export function MapPanel({ properties, activeId }: MapPanelProps) {
                 <Popup>{property.title}</Popup>
               </Marker>
           ))}
-          {/* <Marker position={[49.2827, -123.1207]}>
-            <Popup>Hello!</Popup>
-          </Marker> */}
         </MapContainer>
       </div>
       <p className="text-sm text-gray-500">

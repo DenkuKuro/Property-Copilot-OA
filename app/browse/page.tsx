@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
+import type { LatLngBounds } from "leaflet";
 import { fetchProperties } from "@/lib/api";
 import type { Property } from "@/lib/types";
 import { PropertyCard } from "@/components/PropertyCard";
@@ -11,12 +12,14 @@ const MapPanel = dynamic(() => import("@/components/MapPanel").then((mod) => mod
 });
 
 type LoadState = "loading" | "error" | "ready";
+type Bounds = { bounds: LatLngBounds; zoom: number } | null;
 
 export default function BrowsePage() {
   const [properties, setProperties] = useState<Property[]>([]);
   const [state, setState] = useState<LoadState>("loading");
   const [error, setError] = useState("");
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [viewport, setViewport] = useState<Bounds>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -45,6 +48,13 @@ export default function BrowsePage() {
     };
   }, []);
 
+  useEffect(() => {
+    async function loadBindings(viewport: Bounds) {
+
+    }
+    loadBindings(viewport)
+  }, [viewport])
+
   return (
     <section className="space-y-4">
       <div>
@@ -52,6 +62,11 @@ export default function BrowsePage() {
         <p className="text-sm text-gray-600">
           Metro Vancouver listings. Filters and the map are yours to build.
         </p>
+        {viewport ? (
+          <p className="text-xs text-gray-400">
+            Viewport: zoom {viewport.zoom}, bounds {viewport.bounds.toBBoxString()}
+          </p>
+        ) : null}
       </div>
 
       {/*
@@ -88,7 +103,12 @@ export default function BrowsePage() {
           </div>
 
           <div className="lg:sticky lg:top-4 lg:h-[calc(100vh-6rem)]">
-            <MapPanel properties={properties} activeId={activeId} onSelect={setActiveId} />
+            <MapPanel
+              properties={properties}
+              activeId={activeId}
+              onSelect={setActiveId}
+              onViewportChange={(bounds, zoom) => setViewport({ bounds, zoom })}
+            />
           </div>
         </div>
       ) : null}
