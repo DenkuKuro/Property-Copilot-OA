@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import type { LatLngBounds } from "leaflet";
 import { fetchProperties } from "@/lib/api";
@@ -12,7 +12,7 @@ const MapPanel = dynamic(() => import("@/components/MapPanel").then((mod) => mod
 });
 
 type LoadState = "loading" | "error" | "ready";
-type Bounds = { bounds: LatLngBounds; zoom: number } | null;
+type Bounds = { bounds: LatLngBounds } | null;
 
 export default function BrowsePage() {
   const [properties, setProperties] = useState<Property[]>([]);
@@ -20,6 +20,18 @@ export default function BrowsePage() {
   const [error, setError] = useState("");
   const [activeId, setActiveId] = useState<string | null>(null);
   const [viewport, setViewport] = useState<Bounds>(null);
+
+  // The map fires moveend/zoomend (and a mount event) that can repeat the same
+  // bounds — during map init, popup auto-pan, or a remount. Only advance the
+  // viewport state when the bounds actually change, so an unchanged event can't
+  // re-trigger the fetch effect and spin into an update loop.
+  const lastBBox = useRef<string>("");
+  const handleViewportChange = useCallback((bounds: LatLngBounds) => {
+    const key = bounds.toBBoxString();
+    if (key === lastBBox.current) return;
+    lastBBox.current = key;
+    setViewport({ bounds });
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -73,11 +85,6 @@ export default function BrowsePage() {
         <p className="text-sm text-gray-600">
           Metro Vancouver listings. Filters and the map are yours to build.
         </p>
-        {viewport ? (
-          <p className="text-xs text-gray-400">
-            Viewport: zoom {viewport.zoom}, bounds {viewport.bounds.toBBoxString()}
-          </p>
-        ) : null}
       </div>
 
       {/*
@@ -119,7 +126,7 @@ export default function BrowsePage() {
             properties={properties}
             activeId={activeId}
             onSelect={setActiveId}
-            onViewportChange={(bounds, zoom) => setViewport({ bounds, zoom })}
+            onViewportChange={handleViewportChange}
           />
         </div>
       </div>
