@@ -1,6 +1,14 @@
 import type { Property } from "@/lib/types";
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
+import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+
+delete (L.Icon.Default.prototype as { _getIconUrl?: unknown })._getIconUrl;
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
+  iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
+  shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
+});
 
 type MapPanelProps = {
   properties: Property[];
@@ -23,25 +31,30 @@ type MapPanelProps = {
  */
 export function MapPanel({ properties, activeId }: MapPanelProps) {
   return (
-    <div className="flex h-full min-h-[300px] w-full items-center justify-center rounded-lg border border-dashed border-gray-300 bg-gray-50 p-6 text-center">
-      <div className="space-y-1">
-        <MapContainer center={[49.2827, -123.1207]} zoom={13} style={{ height: '100%' }}>
+    <div className="flex h-full min-h-[300px] w-full flex-col gap-2 rounded-lg border border-dashed border-gray-300 bg-gray-50 p-6 text-center">
+      <div className="min-h-[300px] flex-1 overflow-hidden rounded-lg">
+        <MapContainer center={[49.2827, -123.1207]} zoom={13} style={{ height: '100%', width: '100%' }}>
           <TileLayer
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             attribution="&copy; OpenStreetMap contributors"
           />
-          <Marker position={[49.2827, -123.1207]}>
+          {properties.map((property) => (
+              <Marker key={property.id} position={[property.lat, property.lng]}>
+                <Popup>{property.title}</Popup>
+              </Marker>
+          ))}
+          {/* <Marker position={[49.2827, -123.1207]}>
             <Popup>Hello!</Popup>
-          </Marker>
+          </Marker> */}
         </MapContainer>
-        <p className="text-sm text-gray-500">
-          {properties.length} listing{properties.length === 1 ? "" : "s"} to plot
-          {activeId ? ` · selected ${activeId}` : ""}
-        </p>
-        <p className="text-xs text-gray-400">
-          Render markers from each property&apos;s lat/lng. See components/MapPanel.tsx.
-        </p>
       </div>
+      <p className="text-sm text-gray-500">
+        {properties.length} listing{properties.length === 1 ? "" : "s"} to plot
+        {activeId ? ` · selected ${activeId}` : ""}
+      </p>
+      <p className="text-xs text-gray-400">
+        Render markers from each property&apos;s lat/lng. See components/MapPanel.tsx.
+      </p>
     </div>
   );
 }
