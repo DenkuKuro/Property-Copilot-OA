@@ -6,6 +6,7 @@ out
 coverage
 npm-debug.log*
 .DS_Store
+.claude
 
 # AWS CDK
 cdk.out

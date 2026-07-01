@@ -1,4 +1,5 @@
 import { filterProperties, parseFilter } from "./filter";
+import { BoundingBox, parseBoundingBox } from "./geo";
 import { getPropertyById, listAllProperties, queryByBoundingBox } from "./properties";
 
 export type ApiRequest = {
@@ -43,9 +44,9 @@ export async function route(req: ApiRequest): Promise<ApiResponse> {
   // here (read `bbox` from the query, call your geospatial query) so the map
   // does not request every listing on the planet.
   if (req.path === "/properties") {
-    
-    const all = await listAllProperties();
-    const properties = filterProperties(all, parseFilter(req.query));
+    const bBox = parseBoundingBox(req.query);
+    const source = bBox ? await queryByBoundingBox(bBox) : await listAllProperties();
+    const properties = filterProperties(source, parseFilter(req.query));
     return { statusCode: 200, body: { properties, count: properties.length } };
   }
 

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import type { LatLngBounds } from "leaflet";
 import { fetchProperties } from "@/lib/api";
-import type { Property } from "@/lib/types";
+import type { Property, PropertyFilter } from "@/lib/types";
 import { PropertyCard } from "@/components/PropertyCard";
 
 const MapPanel = dynamic(() => import("@/components/MapPanel").then((mod) => mod.MapPanel), {
@@ -24,12 +24,22 @@ export default function BrowsePage() {
   useEffect(() => {
     let cancelled = false;
 
-    async function load() {
+    async function load(viewport: Bounds) {
       setState("loading");
       try {
         // TODO (candidate): pass the active filters and map viewport here so the
         // server returns only what is relevant, instead of every listing.
-        const data = await fetchProperties();
+        if (!viewport) {
+          return;
+        }
+        const { bounds } = viewport;
+        const filters: PropertyFilter = {
+          minLat: bounds.getSouth(),
+          maxLat: bounds.getNorth(),
+          minLng: bounds.getWest(),
+          maxLng: bounds.getEast(),
+        };
+        const data = await fetchProperties(filters);
         if (!cancelled) {
           setProperties(data);
           setState("ready");
@@ -42,18 +52,19 @@ export default function BrowsePage() {
       }
     }
 
-    void load();
+    // Debounce: moveend/zoomend fire rapidly during a pan/zoom. Only the last
+    // viewport in a burst should trigger a request.
+    const timer = setTimeout(() => {
+      void load(viewport);
+    }, 250);
+
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
-  }, []);
+  }, [viewport]);
 
-  useEffect(() => {
-    async function loadBindings(viewport: Bounds) {
 
-    }
-    loadBindings(viewport)
-  }, [viewport])
 
   return (
     <section className="space-y-4">
@@ -75,18 +86,18 @@ export default function BrowsePage() {
         map, compose correctly, and be easy to reset.
       */}
 
-      {state === "loading" ? (
-        <p className="text-sm text-gray-600">Loading listings…</p>
-      ) : null}
+      <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
+        <div className="space-y-3">
+          {state === "loading" ? (
+            <p className="text-sm text-gray-600">Loading listings…</p>
+          ) : null}
 
-      {state === "error" ? (
-        <p className="text-sm text-red-700">Could not load listings: {error}</p>
-      ) : null}
+          {state === "error" ? (
+            <p className="text-sm text-red-700">Could not load listings: {error}</p>
+          ) : null}
 
-      {state === "ready" ? (
-        <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
-          <div className="space-y-3">
-            {properties.length === 0 ? (
+          {state === "ready" ? (
+            properties.length === 0 ? (
               <p className="text-sm text-gray-600">No listings match your search.</p>
             ) : (
               <div className="grid gap-3 sm:grid-cols-2">
@@ -99,19 +110,19 @@ export default function BrowsePage() {
                   />
                 ))}
               </div>
-            )}
-          </div>
-
-          <div className="lg:sticky lg:top-4 lg:h-[calc(100vh-6rem)]">
-            <MapPanel
-              properties={properties}
-              activeId={activeId}
-              onSelect={setActiveId}
-              onViewportChange={(bounds, zoom) => setViewport({ bounds, zoom })}
-            />
-          </div>
+            )
+          ) : null}
         </div>
-      ) : null}
+
+        <div className="lg:sticky lg:top-4 lg:h-[calc(100vh-6rem)]">
+          <MapPanel
+            properties={properties}
+            activeId={activeId}
+            onSelect={setActiveId}
+            onViewportChange={(bounds, zoom) => setViewport({ bounds, zoom })}
+          />
+        </div>
+      </div>
     </section>
   );
 }

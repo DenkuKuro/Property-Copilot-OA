@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import type { Property } from "@/lib/types";
 import { MapContainer, TileLayer, Marker, Popup, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
@@ -22,6 +23,10 @@ function ViewportWatcher({ onViewportChange }: { onViewportChange?: MapPanelProp
     moveend: () => onViewportChange?.(map.getBounds(), map.getZoom()),
     zoomend: () => onViewportChange?.(map.getBounds(), map.getZoom()),
   });
+  useEffect(() => {
+    onViewportChange?.(map.getBounds(), map.getZoom());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return null;
 }
 

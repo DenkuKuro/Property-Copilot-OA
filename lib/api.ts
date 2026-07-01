@@ -21,6 +21,10 @@ function toQueryString(filter: PropertyFilter): string {
   if (filter.maxRent !== undefined) params.set("maxRent", String(filter.maxRent));
   if (filter.bedrooms !== undefined) params.set("bedrooms", String(filter.bedrooms));
   if (filter.propertyType !== undefined) params.set("propertyType", filter.propertyType);
+  if (filter.minLat !== undefined) params.set("minLat", String(filter.minLat));
+  if (filter.minLng !== undefined) params.set("minLng", String(filter.minLng));
+  if (filter.maxLat !== undefined) params.set("maxLat", String(filter.maxLat));
+  if (filter.maxLng !== undefined) params.set("maxLng", String(filter.maxLng));
   const query = params.toString();
   return query ? `?${query}` : "";
 }

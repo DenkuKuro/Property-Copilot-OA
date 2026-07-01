@@ -29,4 +29,8 @@ export type PropertyFilter = {
   maxRent?: number;
   bedrooms?: number;
   propertyType?: PropertyType;
+  minLat?: number;
+  minLng?: number;
+  maxLat?: number;
+  maxLng?: number;
 };
