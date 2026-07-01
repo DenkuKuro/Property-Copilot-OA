@@ -6,6 +6,7 @@ import type { LatLngBounds } from "leaflet";
 import { fetchProperties } from "@/lib/api";
 import type { Property, PropertyFilter } from "@/lib/types";
 import { PropertyCard } from "@/components/PropertyCard";
+import { FilterBar } from "@/components/FilterBar";
 
 const MapPanel = dynamic(() => import("@/components/MapPanel").then((mod) => mod.MapPanel), {
   ssr: false,
@@ -20,6 +21,9 @@ export default function BrowsePage() {
   const [error, setError] = useState("");
   const [activeId, setActiveId] = useState<string | null>(null);
   const [viewport, setViewport] = useState<Bounds>(null);
+  // Attribute filters (rent/bedrooms/bathrooms/type/city). The map viewport is
+  // merged in at fetch time; both compose server-side.
+  const [filters, setFilters] = useState<PropertyFilter>({});
 
   // The map fires moveend/zoomend (and a mount event) that can repeat the same
   // bounds — during map init, popup auto-pan, or a remount. Only advance the
@@ -34,24 +38,24 @@ export default function BrowsePage() {
   }, []);
 
   useEffect(() => {
+    if (!viewport) {
+      return;
+    }
     let cancelled = false;
 
-    async function load(viewport: Bounds) {
+    // Debounce: moveend/zoomend fire rapidly during pan/zoom, and rent inputs
+    // fire on every keystroke. Only the last change in a burst hits the server.
+    const timer = setTimeout(async () => {
       setState("loading");
       try {
-        // TODO (candidate): pass the active filters and map viewport here so the
-        // server returns only what is relevant, instead of every listing.
-        if (!viewport) {
-          return;
-        }
         const { bounds } = viewport;
-        const filters: PropertyFilter = {
+        const data = await fetchProperties({
+          ...filters,
           minLat: bounds.getSouth(),
           maxLat: bounds.getNorth(),
           minLng: bounds.getWest(),
           maxLng: bounds.getEast(),
-        };
-        const data = await fetchProperties(filters);
+        });
         if (!cancelled) {
           setProperties(data);
           setState("ready");
@@ -62,19 +66,13 @@ export default function BrowsePage() {
           setState("error");
         }
       }
-    }
-
-    // Debounce: moveend/zoomend fire rapidly during a pan/zoom. Only the last
-    // viewport in a burst should trigger a request.
-    const timer = setTimeout(() => {
-      void load(viewport);
     }, 250);
 
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [viewport]);
+  }, [viewport, filters]);
 
 
 
@@ -87,11 +85,7 @@ export default function BrowsePage() {
         </p>
       </div>
 
-      {/*
-        TODO (candidate): a filter bar goes here (rent range, bedrooms, property
-        type, + one more dimension). Filters should update both the list and the
-        map, compose correctly, and be easy to reset.
-      */}
+      <FilterBar value={filters} onChange={setFilters} />
 
       <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
         <div className="space-y-3">
