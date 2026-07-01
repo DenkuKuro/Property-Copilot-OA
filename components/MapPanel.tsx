@@ -1,4 +1,6 @@
 import type { Property } from "@/lib/types";
+import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
+import 'leaflet/dist/leaflet.css';
 
 type MapPanelProps = {
   properties: Property[];
@@ -23,7 +25,15 @@ export function MapPanel({ properties, activeId }: MapPanelProps) {
   return (
     <div className="flex h-full min-h-[300px] w-full items-center justify-center rounded-lg border border-dashed border-gray-300 bg-gray-50 p-6 text-center">
       <div className="space-y-1">
-        <p className="font-medium text-gray-700">Map goes here</p>
+        <MapContainer center={[49.2827, -123.1207]} zoom={13} style={{ height: '100%' }}>
+          <TileLayer
+            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            attribution="&copy; OpenStreetMap contributors"
+          />
+          <Marker position={[49.2827, -123.1207]}>
+            <Popup>Hello!</Popup>
+          </Marker>
+        </MapContainer>
         <p className="text-sm text-gray-500">
           {properties.length} listing{properties.length === 1 ? "" : "s"} to plot
           {activeId ? ` · selected ${activeId}` : ""}

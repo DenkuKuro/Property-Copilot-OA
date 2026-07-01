@@ -1,10 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { fetchProperties } from "@/lib/api";
 import type { Property } from "@/lib/types";
 import { PropertyCard } from "@/components/PropertyCard";
-import { MapPanel } from "@/components/MapPanel";
+
+const MapPanel = dynamic(() => import("@/components/MapPanel").then((mod) => mod.MapPanel), {
+  ssr: false,
+});
 
 type LoadState = "loading" | "error" | "ready";
 
